@@ -58,7 +58,7 @@ Modern messaging clients routinely drop older iOS releases and consume hundreds 
 | iOS Version | Architecture | UI Mode |
 | :--- | :--- | :--- |
 | **iOS 5.1 – 7.x** | `armv7` | Lightweight CoreGraphics surfaces (`MG_TIER_LOW`) |
-| **iOS 8.x – 25.x** | `armv7` / `arm64` | Full Telegram-inspired translucent UI |
+| **iOS 8.x – 18.x** | `armv7` / `arm64` | Full Telegram-inspired translucent UI |
 | **iOS 26 – 27** | `arm64` | Native `UIGlassEffect` Liquid Glass |
 
 > **Installing:** Grab the latest universal `.ipa` from [Releases](https://github.com/murordev/MuraGram-Mobile-iOS/releases) and install via TrollStore, AltStore, SideStore, Filza (jailbroken devices), or your preferred sideloading tool.
