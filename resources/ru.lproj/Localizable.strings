@@ -350,7 +350,7 @@
 "Gate.InstallerOpened" = "Открываем файл обновления в установщике...";
 "Gate.NoInstallerShort" = "Скачайте свежий IPA на GitHub Releases.";
 "Gate.NoInstallerTitle" = "Автоустановка недоступна";
-"Gate.NoInstallerBody" = "На устройстве не найден совместимый файловый менеджер или установщик (Filza, TrollStore, AltStore или SideStore). Пожалуйста, перейдите на https://github.com/murordev/MuraGram-Mobile-iOS/releases и скачайте последнюю версию IPA.";
+"Gate.NoInstallerBody" = "На устройстве не найден совместимый файловый менеджер или установщик (Filza, iFile, Santander, TrollStore, AltStore, SideStore, Feather или Scarlet). Пожалуйста, перейдите на https://github.com/murordev/MuraGram-Mobile-iOS/releases и скачайте последнюю версию IPA.";
 "Gate.OpenGitHub" = "Открыть Releases";
 "Gate.StillOffline" = "Нет подключения. Попробуйте позже.";
 "Gate.StillMaintenance" = "Версия всё ещё временно отключена. Попробуйте позже.";

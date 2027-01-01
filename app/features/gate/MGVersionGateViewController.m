@@ -582,7 +582,7 @@ enum {
     [self showAlertWithTag:MGGateAlertGitHub
                      title:MGGateLocOr(@"Gate.NoInstallerTitle", @"Automatic Install Unavailable")
                    message:MGGateLocOr(@"Gate.NoInstallerBody",
-                                       @"A compatible installer or file manager (such as Filza, TrollStore, AltStore, or SideStore) was not found on this device. Please visit https://github.com/murordev/MuraGram-Mobile-iOS/releases to download and install the latest IPA.")
+                                       @"A compatible installer or file manager (Filza, iFile, Santander, TrollStore, AltStore, SideStore, Feather, or Scarlet) was not found on this device. Please visit https://github.com/murordev/MuraGram-Mobile-iOS/releases to download and install the latest IPA.")
                confirmText:MGGateLocOr(@"Gate.OpenGitHub", @"Open Releases")
                 cancelText:MGGateLocOr(@"Common.Cancel", @"Cancel")
                destructive:NO];

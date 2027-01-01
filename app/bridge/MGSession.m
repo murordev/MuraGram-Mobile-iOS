@@ -1752,28 +1752,40 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     }
     UIApplication *app = [UIApplication sharedApplication];
 
-    /* 1. Try TrollStore direct install with local file URL if installed. */
     NSURL *fileUrl = [NSURL fileURLWithPath:path];
     NSString *encodedFile = [(NSString *)CFURLCreateStringByAddingPercentEscapes(NULL,
                                                                                   (CFStringRef)fileUrl.absoluteString,
                                                                                   NULL,
                                                                                   (CFStringRef)@"!*'();:@&=+$,/?%#[]",
                                                                                   kCFStringEncodingUTF8) autorelease];
-    NSURL *tsUrl = [NSURL URLWithString:[NSString stringWithFormat:@"apple-magnifier://install?url=%@", encodedFile]];
-    if (tsUrl && [app canOpenURL:tsUrl]) {
-        [app openURL:tsUrl];
-        return YES;
-    }
-
-    /* 2. Try Filza file manager if installed (jailbroken devices). */
     NSString *encodedPath = [path stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
-    NSURL *filzaUrl = [NSURL URLWithString:[NSString stringWithFormat:@"filza://view%@", encodedPath]];
-    if (filzaUrl && [app canOpenURL:filzaUrl]) {
-        [app openURL:filzaUrl];
-        return YES;
+
+    /* 1. TrollStore direct install with local file URL. */
+    if (encodedFile.length) {
+        NSURL *tsUrl = [NSURL URLWithString:[NSString stringWithFormat:@"apple-magnifier://install?url=%@", encodedFile]];
+        if (tsUrl && [app canOpenURL:tsUrl]) {
+            [app openURL:tsUrl];
+            return YES;
+        }
     }
 
-    /* 3. Try AltStore / SideStore direct remote install if installed. */
+    /* 2. Jailbreak / local file managers: Filza, iFile (iOS 5-9), Santander. */
+    if (encodedPath.length) {
+        NSArray *fmSchemes = [NSArray arrayWithObjects:
+                              [NSString stringWithFormat:@"filza://view%@", encodedPath],
+                              [NSString stringWithFormat:@"ifile://file://%@", encodedPath],
+                              [NSString stringWithFormat:@"santander://%@", encodedPath],
+                              nil];
+        for (NSString *raw in fmSchemes) {
+            NSURL *u = [NSURL URLWithString:raw];
+            if (u && [app canOpenURL:u]) {
+                [app openURL:u];
+                return YES;
+            }
+        }
+    }
+
+    /* 3. Sideload installers with direct remote IPA URL: AltStore, SideStore, Feather, Scarlet. */
     char urlBuf[256] = {0};
     mg_version_gate_get_update_url(0, urlBuf, sizeof(urlBuf));
     NSString *remoteStr = urlBuf[0] ? [NSString stringWithUTF8String:urlBuf] : @"https://murordev.alwaysdata.net/update.ipa";
@@ -1784,15 +1796,18 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
                                                                                     (CFStringRef)@"!*'();:@&=+$,/?%#[]",
                                                                                     kCFStringEncodingUTF8) autorelease];
     if (encodedRemote.length) {
-        NSURL *altUrl = [NSURL URLWithString:[NSString stringWithFormat:@"altstore://install?url=%@", encodedRemote]];
-        if (altUrl && [app canOpenURL:altUrl]) {
-            [app openURL:altUrl];
-            return YES;
-        }
-        NSURL *sideUrl = [NSURL URLWithString:[NSString stringWithFormat:@"sidestore://install?url=%@", encodedRemote]];
-        if (sideUrl && [app canOpenURL:sideUrl]) {
-            [app openURL:sideUrl];
-            return YES;
+        NSArray *instSchemes = [NSArray arrayWithObjects:
+                                [NSString stringWithFormat:@"altstore://install?url=%@", encodedRemote],
+                                [NSString stringWithFormat:@"sidestore://install?url=%@", encodedRemote],
+                                [NSString stringWithFormat:@"feather://install/%@", encodedRemote],
+                                [NSString stringWithFormat:@"scarlet://install=%@", encodedRemote],
+                                nil];
+        for (NSString *raw in instSchemes) {
+            NSURL *u = [NSURL URLWithString:raw];
+            if (u && [app canOpenURL:u]) {
+                [app openURL:u];
+                return YES;
+            }
         }
     }
 

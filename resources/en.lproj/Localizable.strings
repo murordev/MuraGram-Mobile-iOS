@@ -350,7 +350,7 @@
 "Gate.InstallerOpened" = "Opening the update file in your installer...";
 "Gate.NoInstallerShort" = "Download the latest IPA from GitHub Releases.";
 "Gate.NoInstallerTitle" = "Automatic Install Unavailable";
-"Gate.NoInstallerBody" = "A compatible installer or file manager (such as Filza, TrollStore, AltStore, or SideStore) was not found on this device. Please visit https://github.com/murordev/MuraGram-Mobile-iOS/releases to download and install the latest IPA.";
+"Gate.NoInstallerBody" = "A compatible installer or file manager (Filza, iFile, Santander, TrollStore, AltStore, SideStore, Feather, or Scarlet) was not found on this device. Please visit https://github.com/murordev/MuraGram-Mobile-iOS/releases to download and install the latest IPA.";
 "Gate.OpenGitHub" = "Open Releases";
 "Gate.StillOffline" = "No connection. Please try again later.";
 "Gate.StillMaintenance" = "Still temporarily disabled. Please check back later.";
