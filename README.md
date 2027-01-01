@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚡ MuraGram Mobile
+<img src="resources/Assets/MuraGram__Card@2x.png" alt="MuraGram Mobile" width="128" height="128" />
+
+# MuraGram Mobile
 
 **A native, ultra-lightweight unofficial Telegram client for iOS 5.1 through iOS 27.**  
 Built in pure **C99** + programmatic **Objective-C (MRC)** — zero Storyboards, zero heavy frameworks, universal `armv7` + `arm64`.
