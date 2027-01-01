@@ -1,0 +1,9 @@
+Package: dev.muror.muragram.mobile
+Name: MuraGram Mobile
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Unofficial client powered by the Telegram API for iOS 5.1 through iOS 27 by murordev. Not affiliated with Telegram Messenger Inc.
+Maintainer: murordev
+Author: murordev
+Section: Messaging
+Depends: firmware (>= 5.1)
