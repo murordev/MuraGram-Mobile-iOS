@@ -340,9 +340,9 @@ static void test_version_gate(void) {
     assert(st == MG_GATE_ALLOWED);
 
     /* Newer version blocks and persists lock */
-    assert(mg_version_gate_apply_response(s, "1.0.1\r\n", 7, lver, &st, sver, sizeof(sver)) == MG_OK);
+    assert(mg_version_gate_apply_response(s, "1.0.2\r\n", 7, lver, &st, sver, sizeof(sver)) == MG_OK);
     assert(st == MG_GATE_UPDATE_REQUIRED);
-    assert(strcmp(sver, "1.0.1") == 0);
+    assert(strcmp(sver, "1.0.2") == 0);
     assert(mg_version_gate_is_mtproto_allowed() == 0);
 
     /* Bypass works only in-memory for current launch */
@@ -351,7 +351,7 @@ static void test_version_gate(void) {
     assert(mg_version_gate_is_mtproto_allowed() == 1);
 
     /* Re-applying same newer version during bypassed launch preserves bypass */
-    assert(mg_version_gate_apply_response(s, "1.0.1", 5, lver, &st, sver, sizeof(sver)) == MG_OK);
+    assert(mg_version_gate_apply_response(s, "1.0.2", 5, lver, &st, sver, sizeof(sver)) == MG_OK);
     assert(st == MG_GATE_BYPASSED);
 
     /* Re-init (next launch) restores persisted lock and blocks again */

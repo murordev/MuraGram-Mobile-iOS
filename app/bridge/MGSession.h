@@ -308,6 +308,7 @@ typedef enum MGStorageCategory {
 - (void)logout;
 
 - (void)sendCodeToPhone:(NSString *)phone completion:(void (^)(NSString *phoneCodeHash, NSString *error))completion;
+- (int32_t)lastSentCodeLength;
 - (void)signInWithPhone:(NSString *)phone hash:(NSString *)hash code:(NSString *)code
              completion:(void (^)(BOOL need2FA, NSString *error))completion;
 - (void)pollQrLoginWithCompletion:(void (^)(NSString *loginUrl, int32_t expires, BOOL loggedIn, BOOL need2FA, NSString *error))completion;

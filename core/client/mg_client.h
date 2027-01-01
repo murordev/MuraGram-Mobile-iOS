@@ -13,6 +13,7 @@ typedef struct mg_client mg_client;
 typedef struct mg_auth_code_info {
     char phone_code_hash[128];
     int32_t timeout;
+    int32_t code_length; /* From auth.SentCodeType.length (usually 5 or 6); 0 if unknown */
 } mg_auth_code_info;
 
 typedef struct mg_peer_full_info {

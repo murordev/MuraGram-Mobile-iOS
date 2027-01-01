@@ -74,6 +74,7 @@ typedef enum MGAuthStep {
     UIView *_codeDigitsContainer;
     NSMutableArray *_codeDigitBoxes;
     UITextField *_hiddenCodeInput;
+    NSInteger _expectedCodeLength;
 
     /* Password Entry Mode */
     UIView *_passwordCard;
@@ -462,8 +463,9 @@ static const char *kEmbeddedPhoneCountries =
     _codeDigitsContainer.backgroundColor = [UIColor clearColor];
     [_scrollContainer addSubview:_codeDigitsContainer];
 
-    _codeDigitBoxes = [[NSMutableArray alloc] initWithCapacity:5];
-    for (NSInteger i = 0; i < 5; ++i) {
+    _codeDigitBoxes = [[NSMutableArray alloc] initWithCapacity:6];
+    _expectedCodeLength = 5;
+    for (NSInteger i = 0; i < 6; ++i) {
         UIView *box = [[UIView alloc] initWithFrame:CGRectZero];
         box.backgroundColor = [UIColor clearColor];
         box.layer.cornerRadius = 15.0f;
@@ -901,15 +903,18 @@ static const char *kEmbeddedPhoneCountries =
 
 - (void)onCodeInputChanged {
     MGTheme *th = [MGTheme current];
+    NSInteger expected = (_expectedCodeLength >= 4 && _expectedCodeLength <= 6) ? _expectedCodeLength : 5;
     NSString *code = _hiddenCodeInput.text;
-    if (code.length > 5) {
-        code = [code substringToIndex:5];
+    if ((NSInteger)code.length > expected) {
+        code = [code substringToIndex:(NSUInteger)expected];
         _hiddenCodeInput.text = code;
     }
     NSInteger activeIdx = (NSInteger)code.length;
-    if (activeIdx > 4) activeIdx = 4;
-    for (NSInteger i = 0; i < 5; ++i) {
+    if (activeIdx >= expected) activeIdx = expected - 1;
+    for (NSInteger i = 0; i < (NSInteger)_codeDigitBoxes.count; ++i) {
         UIView *box = [_codeDigitBoxes objectAtIndex:i];
+        box.hidden = (i >= expected);
+        if (i >= expected) continue;
         UILabel *dig = (UILabel *)[box viewWithTag:10];
         if (i < (NSInteger)code.length) {
             dig.text = [code substringWithRange:NSMakeRange((NSUInteger)i, 1)];
@@ -918,7 +923,7 @@ static const char *kEmbeddedPhoneCountries =
         }
         box.layer.borderColor = (i == activeIdx) ? th.accentColor.CGColor : th.separatorColor.CGColor;
     }
-    if (code.length == 5) {
+    if ((NSInteger)code.length == expected) {
         [self submitCode:code];
     }
 }
@@ -1044,6 +1049,8 @@ static const char *kEmbeddedPhoneCountries =
             if (phoneCodeHash.length) {
                 [_registeredPhoneCodeHash release];
                 _registeredPhoneCodeHash = [phoneCodeHash copy];
+                int32_t srvLen = [[MGSession shared] lastSentCodeLength];
+                _expectedCodeLength = (srvLen >= 4 && srvLen <= 6) ? (NSInteger)srvLen : 6;
                 [self transitionToStep:MGAuthStepCode];
             } else {
                 _inlineErrorLabel.text = error.length ? error : @"Error";
@@ -1120,6 +1127,12 @@ static const char *kEmbeddedPhoneCountries =
         if (phoneCodeHash.length) {
             [strongSelf->_registeredPhoneCodeHash release];
             strongSelf->_registeredPhoneCodeHash = [phoneCodeHash copy];
+            int32_t srvLen = [[MGSession shared] lastSentCodeLength];
+            if (srvLen >= 4 && srvLen <= 6) {
+                strongSelf->_expectedCodeLength = (NSInteger)srvLen;
+                [strongSelf.view setNeedsLayout];
+                [strongSelf onCodeInputChanged];
+            }
             strongSelf->_inlineErrorLabel.textColor = th.accentColor;
             strongSelf->_inlineErrorLabel.text = ru ? @"Код отправлен повторно" : @"Code resent";
         } else {
@@ -1357,14 +1370,17 @@ static const char *kEmbeddedPhoneCountries =
     _codeNumberDivider.frame = CGRectMake(divX, rowH + 6.0f, px, cardH - rowH - 12.0f);
     _phoneNumberField.frame = CGRectMake(divX + 10.0f, numY, fieldW - (divX + 14.0f), 32.0f);
 
-    /* Code Digits Container layout (CodeInputView: 43x51 pt, compact 37x44 pt, gap 15 pt) */
+    /* Code Digits Container layout (4-6 boxes, dynamically sized to fit 320pt cleanly) */
+    NSInteger boxCount = (_expectedCodeLength >= 4 && _expectedCodeLength <= 6) ? _expectedCodeLength : 5;
     CGFloat boxH = narrow ? 44.0f : 51.0f;
-    CGFloat boxW = narrow ? 37.0f : 43.0f;
-    CGFloat boxGap = narrow ? 10.0f : 15.0f;
-    CGFloat totalBoxesW = 5.0f * boxW + 4.0f * boxGap;
+    CGFloat boxW = narrow ? (boxCount >= 6 ? 35.0f : 37.0f) : (boxCount >= 6 ? 41.0f : 43.0f);
+    CGFloat boxGap = narrow ? (boxCount >= 6 ? 8.0f : 10.0f) : (boxCount >= 6 ? 10.0f : 15.0f);
+    CGFloat totalBoxesW = (CGFloat)boxCount * boxW + (CGFloat)(boxCount - 1) * boxGap;
     _codeDigitsContainer.frame = CGRectMake((w - totalBoxesW) * 0.5f, curY + 6.0f, totalBoxesW, boxH);
-    for (NSInteger i = 0; i < 5; ++i) {
+    for (NSInteger i = 0; i < (NSInteger)_codeDigitBoxes.count; ++i) {
         UIView *box = [_codeDigitBoxes objectAtIndex:i];
+        box.hidden = (i >= boxCount);
+        if (i >= boxCount) continue;
         box.frame = CGRectMake((CGFloat)i * (boxW + boxGap), 0.0f, boxW, boxH);
         box.layer.cornerRadius = narrow ? 12.0f : 15.0f;
         UILabel *dig = (UILabel *)[box viewWithTag:10];

@@ -508,6 +508,18 @@ static mg_status rpc_with_migrate(mg_client *cl, mg_arena *arena, const mg_tl_va
     return s;
 }
 
+static int32_t extract_sent_code_length(const mg_tl_value *res) {
+    const mg_tl_value *ctype = NULL;
+    int32_t len = 0;
+    if (!res) return 0;
+    if (mg_tl_get_obj(res, "type", &ctype) == MG_OK && ctype) {
+        if (mg_tl_get_i32(ctype, "length", &len) == MG_OK && len >= 4 && len <= 8) {
+            return len;
+        }
+    }
+    return 0;
+}
+
 mg_status mg_client_send_code(mg_client *cl, const char *phone, mg_auth_code_info *out_info, char *out_err, size_t err_cap) {
     mg_arena a;
     mg_tl_value *req, *settings, *res = NULL;
@@ -537,6 +549,7 @@ mg_status mg_client_send_code(mg_client *cl, const char *phone, mg_auth_code_inf
     if (s == MG_OK && res) {
         copy_tl_str(res, "phone_code_hash", out_info->phone_code_hash, sizeof(out_info->phone_code_hash));
         mg_tl_get_i32(res, "timeout", &out_info->timeout);
+        out_info->code_length = extract_sent_code_length(res);
     } else if (out_err && err_cap) {
         snprintf(out_err, err_cap, "%s", err.error_message[0] ? err.error_message : mg_status_str(s));
     }
@@ -564,6 +577,7 @@ mg_status mg_client_resend_code(mg_client *cl, const char *phone, const char *ph
     if (s == MG_OK && res && out_info) {
         copy_tl_str(res, "phone_code_hash", out_info->phone_code_hash, sizeof(out_info->phone_code_hash));
         mg_tl_get_i32(res, "timeout", &out_info->timeout);
+        out_info->code_length = extract_sent_code_length(res);
     } else if (s != MG_OK && out_err && err_cap) {
         snprintf(out_err, err_cap, "%s", err.error_message[0] ? err.error_message : mg_status_str(s));
     }

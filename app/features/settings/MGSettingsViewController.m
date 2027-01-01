@@ -651,13 +651,13 @@ static UIImage *MGSettingsGenerateQRImage(NSString *urlString, CGFloat dim) {
                                     }]];
 
     [sSupport addRow:[MGSetRow disclosure:MGSettingsL(@"About MuraGram", @"О MuraGram")
-                                   detail:@"v1.0.0"
+                                   detail:@"v1.0.1"
                                      icon:MGIconSettings
                                 iconColor:MGSetRGB(0xFFCC02)
                                     onTap:^{
                                         [weakSelf showInfo:MGSettingsL(
-                                            @"MuraGram Mobile v1.0.0\n\nUnofficial client powered by the Telegram API for iOS 5.1–27.\nPure C99 MTProto 2.0 (Layer 229).\n\nNot affiliated with or endorsed by Telegram Messenger Inc. Your use of the service is governed by the Telegram Terms of Service.\n\nNo ads. No paid subscriptions. No hidden tracking.",
-                                            @"MuraGram Mobile v1.0.0\n\nНеофициальный клиент на базе Telegram API для iOS 5.1–27.\nДвижок MTProto 2.0 на чистом C99 (Layer 229).\n\nПриложение не связано с Telegram Messenger Inc. Использование сервиса регулируется Условиями использования Telegram.\n\nБез рекламы, без подписок и без скрытой слежки.")
+                                            @"MuraGram Mobile v1.0.1\n\nUnofficial client powered by the Telegram API for iOS 5.1–27.\nPure C99 MTProto 2.0 (Layer 229).\n\nNot affiliated with or endorsed by Telegram Messenger Inc. Your use of the service is governed by the Telegram Terms of Service.\n\nNo ads. No paid subscriptions. No hidden tracking.",
+                                            @"MuraGram Mobile v1.0.1\n\nНеофициальный клиент на базе Telegram API для iOS 5.1–27.\nДвижок MTProto 2.0 на чистом C99 (Layer 229).\n\nПриложение не связано с Telegram Messenger Inc. Использование сервиса регулируется Условиями использования Telegram.\n\nБез рекламы, без подписок и без скрытой слежки.")
                                                      title:@"MuraGram Mobile"];
                                     }]];
     [_sections addObject:sSupport];

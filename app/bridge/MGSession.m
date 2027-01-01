@@ -529,7 +529,8 @@ static NSData *MGDataFromHexString(NSString *hex) {
     CFAbsoluteTime _pollBackoffUntilAt;
     BOOL _versionCheckInFlight;
     CFAbsoluteTime _lastVersionCheckAt;
-    NSURLConnection *_updateConn;
+    int32_t _lastSentCodeLength;
+    id _updateConn;
     NSFileHandle *_updateFileHandle;
     NSString *_updatePartPath;
     NSString *_updateFinalPath;
@@ -1229,6 +1230,13 @@ static BOOL MGIsTLSError(NSError *error) {
             c == -1200 || c == -1201 || c == -1202 || c == -1203 || c == -1204);
 }
 
+/* Resolve NSURLConnection / NSMutableURLRequest / NSHTTPURLResponse dynamically at runtime
+   because iPhoneOS 9.3 SDK binds them to CFNetwork.framework while iOS 5-6 define them in
+   Foundation.framework (causing immediate dyld crash on iOS 6 launch). */
+static Class MGHTTPURLResponseClass(void) { return NSClassFromString(@"NSHTTPURLResponse"); }
+static Class MGMutableURLRequestClass(void) { return NSClassFromString(@"NSMutableURLRequest"); }
+static Class MGURLConnectionClass(void) { return NSClassFromString(@"NSURLConnection"); }
+
 static NSURLRequest *MGBuildGateRequest(const char *rawUrl, NSTimeInterval timeout) {
     if (!rawUrl || !rawUrl[0]) return nil;
     NSString *base = [NSString stringWithUTF8String:rawUrl];
@@ -1236,13 +1244,25 @@ static NSURLRequest *MGBuildGateRequest(const char *rawUrl, NSTimeInterval timeo
     NSString *sep = ([base rangeOfString:@"?"].location == NSNotFound) ? @"?" : @"&";
     NSString *full = [NSString stringWithFormat:@"%@%@t=%lld", base, sep, nonce];
     NSURL *url = [NSURL URLWithString:full];
-    if (!url) return nil;
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url
-                                                       cachePolicy:NSURLRequestReloadIgnoringLocalAndRemoteCacheData
-                                                   timeoutInterval:timeout];
-    [req setValue:@"no-cache" forHTTPHeaderField:@"Cache-Control"];
-    [req setValue:@"no-cache" forHTTPHeaderField:@"Pragma"];
+    Class reqCls = MGMutableURLRequestClass();
+    if (!url || !reqCls) return nil;
+    typedef id (*ReqFn)(id, SEL, NSURL *, NSUInteger, NSTimeInterval);
+    SEL sel = NSSelectorFromString(@"requestWithURL:cachePolicy:timeoutInterval:");
+    id req = ((ReqFn)objc_msgSend)(reqCls, sel, url, (NSUInteger)NSURLRequestReloadIgnoringLocalAndRemoteCacheData, timeout);
+    SEL hdrSel = NSSelectorFromString(@"setValue:forHTTPHeaderField:");
+    if (req && [req respondsToSelector:hdrSel]) {
+        ((void (*)(id, SEL, NSString *, NSString *))objc_msgSend)(req, hdrSel, @"no-cache", @"Cache-Control");
+        ((void (*)(id, SEL, NSString *, NSString *))objc_msgSend)(req, hdrSel, @"no-cache", @"Pragma");
+    }
     return req;
+}
+
+static NSData *MGSyncHTTPRequest(NSURLRequest *req, NSURLResponse **outResp, NSError **outErr) {
+    Class connCls = MGURLConnectionClass();
+    SEL sel = NSSelectorFromString(@"sendSynchronousRequest:returningResponse:error:");
+    if (!req || !connCls || ![connCls respondsToSelector:sel]) return nil;
+    typedef NSData *(*SyncFn)(id, SEL, NSURLRequest *, NSURLResponse **, NSError **);
+    return ((SyncFn)objc_msgSend)(connCls, sel, req, outResp, outErr);
 }
 
 - (MGVersionGateState)versionGateState {
@@ -1321,7 +1341,7 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
         NSURLRequest *req = MGBuildGateRequest(urlBuf, 8.0);
         mg_secure_zero(urlBuf, sizeof(urlBuf));
         if (req) {
-            respData = [NSURLConnection sendSynchronousRequest:req returningResponse:&urlResp error:&netErr];
+            respData = MGSyncHTTPRequest(req, &urlResp, &netErr);
         }
 
         /* On legacy iOS 5-8, Let's Encrypt ECDSA TLS 1.2 fails SecureTransport;
@@ -1334,13 +1354,14 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
             if (hreq) {
                 urlResp = nil;
                 netErr = nil;
-                respData = [NSURLConnection sendSynchronousRequest:hreq returningResponse:&urlResp error:&netErr];
+                respData = MGSyncHTTPRequest(hreq, &urlResp, &netErr);
             }
         }
 
         NSInteger httpStatus = 200;
-        if ([urlResp isKindOfClass:[NSHTTPURLResponse class]]) {
-            httpStatus = [(NSHTTPURLResponse *)urlResp statusCode];
+        Class httpRespCls = MGHTTPURLResponseClass();
+        if (httpRespCls && [urlResp isKindOfClass:httpRespCls]) {
+            httpStatus = [(id)urlResp statusCode];
         }
 
         NSData *respCopy = [respData retain];
@@ -1583,8 +1604,18 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     if (_updatePartPath.length) {
         [[NSFileManager defaultManager] removeItemAtPath:_updatePartPath error:NULL];
     }
-    _updateConn = [[NSURLConnection alloc] initWithRequest:req delegate:self startImmediately:NO];
-    [_updateConn scheduleInRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+    Class connCls = MGURLConnectionClass();
+    if (!connCls) {
+        [self finishUpdateDownloadWithPath:nil error:@"Networking unavailable"];
+        return;
+    }
+    typedef id (*InitConnFn)(id, SEL, NSURLRequest *, id, BOOL);
+    SEL initSel = NSSelectorFromString(@"initWithRequest:delegate:startImmediately:");
+    _updateConn = ((InitConnFn)objc_msgSend)([connCls alloc], initSel, req, self, NO);
+    SEL schedSel = NSSelectorFromString(@"scheduleInRunLoop:forMode:");
+    if ([_updateConn respondsToSelector:schedSel]) {
+        ((void (*)(id, SEL, NSRunLoop *, NSString *))objc_msgSend)(_updateConn, schedSel, [NSRunLoop mainRunLoop], NSRunLoopCommonModes);
+    }
     [_updateConn start];
 }
 
@@ -1627,10 +1658,11 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     }
 }
 
-- (void)connection:(NSURLConnection *)connection didReceiveResponse:(NSURLResponse *)response {
+- (void)connection:(id)connection didReceiveResponse:(NSURLResponse *)response {
     if (connection != _updateConn) return;
-    if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
-        NSInteger code = [(NSHTTPURLResponse *)response statusCode];
+    Class httpRespCls = MGHTTPURLResponseClass();
+    if (httpRespCls && [response isKindOfClass:httpRespCls]) {
+        NSInteger code = [(id)response statusCode];
         if (code < 200 || code >= 300) {
             [connection cancel];
             [self finishUpdateDownloadWithPath:nil error:[NSString stringWithFormat:@"HTTP %ld", (long)code]];
@@ -1649,7 +1681,7 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     }
 }
 
-- (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
+- (void)connection:(id)connection didReceiveData:(NSData *)data {
     if (connection != _updateConn || !data.length) return;
     if (_updateFileHandle) {
         @try {
@@ -1669,7 +1701,7 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     }
 }
 
-- (void)connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
+- (void)connection:(id)connection didFailWithError:(NSError *)error {
     if (connection != _updateConn) return;
     if (!_updateUsedHttpFallback && MGIsTLSError(error)) {
         [_updateConn release];
@@ -1680,7 +1712,7 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     [self finishUpdateDownloadWithPath:nil error:(error.localizedDescription.length ? error.localizedDescription : @"Download failed")];
 }
 
-- (void)connectionDidFinishLoading:(NSURLConnection *)connection {
+- (void)connectionDidFinishLoading:(id)connection {
     if (connection != _updateConn) return;
     if (_updateFileHandle) {
         [_updateFileHandle closeFile];
@@ -1792,6 +1824,10 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
     });
 }
 
+- (int32_t)lastSentCodeLength {
+    return _lastSentCodeLength;
+}
+
 - (void)sendCodeToPhone:(NSString *)phone completion:(void (^)(NSString *phoneCodeHash, NSString *error))completion {
     NSString *phoneCopy = [[phone copy] autorelease];
     void (^cb)(NSString *, NSString *) = [[completion copy] autorelease];
@@ -1805,9 +1841,11 @@ static NSString *MGSessionLocOr(NSString *key, NSString *fallback) {
         mg_auth_code_info info;
         char err[128] = {0};
         mg_status st = mg_client_send_code(_client, [phoneCopy UTF8String], &info, err, sizeof(err));
+        int32_t codeLen = (st == MG_OK) ? info.code_length : 0;
         NSString *hash = (st == MG_OK) ? [NSString stringWithUTF8String:info.phone_code_hash] : nil;
         NSString *errStr = (st == MG_OK) ? nil : [NSString stringWithUTF8String:err];
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (st == MG_OK) _lastSentCodeLength = codeLen;
             if (cb) cb(hash, errStr);
         });
     });
@@ -6838,9 +6876,11 @@ static void MGPanelWriteRecords(NSString *path, uint32_t magic, uint32_t structS
         mg_auth_code_info info;
         char err[128] = {0};
         mg_status st = mg_client_resend_code(_client, [p UTF8String], [h UTF8String], &info, err, sizeof(err));
+        int32_t codeLen = (st == MG_OK) ? info.code_length : 0;
         NSString *newHash = (st == MG_OK && info.phone_code_hash[0]) ? [NSString stringWithUTF8String:info.phone_code_hash] : nil;
         NSString *errStr = (st == MG_OK) ? nil : (err[0] ? [NSString stringWithUTF8String:err] : @"Resend failed");
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (st == MG_OK && codeLen > 0) _lastSentCodeLength = codeLen;
             if (cb) cb(newHash, errStr);
         });
     });
